@@ -1,0 +1,55 @@
+name: API tests (staging)
+
+on:
+  workflow_dispatch:        # run by hand from the Actions tab
+  schedule:
+    - cron: "17 2 * * *"    # nightly, 03:17 Lagos time
+  push:
+    paths:
+      - "postman/**"
+
+jobs:
+  newman:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Newman and the HTML reporter
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Run the collection against staging
+        env:
+          STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
+          STAGING_BASIC_USER: ${{ secrets.STAGING_BASIC_USER }}
+          STAGING_BASIC_PASS: ${{ secrets.STAGING_BASIC_PASS }}
+          QA_TEST_DOMAIN: ${{ secrets.QA_TEST_DOMAIN }}
+          DISPOSABLE_DOMAIN: ${{ secrets.DISPOSABLE_DOMAIN }}
+          EXISTING_EMAIL: ${{ secrets.EXISTING_EMAIL }}
+          EXISTING_DISPOSABLE_EMAIL: ${{ secrets.EXISTING_DISPOSABLE_EMAIL }}
+        run: |
+          mkdir -p reports
+          newman run postman/corpercareer-staging.postman_collection.json \
+            --env-var "base_url=$STAGING_BASE_URL" \
+            --env-var "basic_user=$STAGING_BASIC_USER" \
+            --env-var "basic_pass=$STAGING_BASIC_PASS" \
+            --env-var "test_domain=$QA_TEST_DOMAIN" \
+            --env-var "disposable_domain=$DISPOSABLE_DOMAIN" \
+            --env-var "existing_email=$EXISTING_EMAIL" \
+            --env-var "existing_disposable_email=$EXISTING_DISPOSABLE_EMAIL" \
+            -r cli,htmlextra \
+            --reporter-htmlextra-skipSensitiveData \
+            --reporter-htmlextra-title "CorperCareer API tests (staging)" \
+            --reporter-htmlextra-export reports/api-report.html
+
+      - name: Keep the HTML report
+        if: always()            # keep it even when tests fail
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-report
+          path: reports/api-report.html
+          retention-days: 30

@@ -1,0 +1,1839 @@
+{
+  "info": {
+    "_postman_id": "4e763d34-73f1-4802-acb6-743f542c2fba",
+    "name": "CorperCareer API (staging)",
+    "description": "API tests for CorperCareer staging, traced to the Qase cases in test-design/signup-popup.md and core-flows.md. Built from docs/qa/api-contract.md (main at 36e0f46). Never run against production. Each run creates a few test accounts on staging.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60772629",
+    "_collection_link": "https://go.postman.co/collection/60772629-4e763d34-73f1-4802-acb6-743f542c2fba?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "HEALTH-01 Health reports the deployed commit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body has ok, commit and uptime', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['ok', 'commit', 'uptime_s'],",
+                  "  properties: { ok: { const: true }, commit: { type: ['string', 'null'] }, uptime_s: { type: 'number' } }",
+                  "}));",
+                  "pm.test('Commit is reported', () => pm.expect(pm.response.json().commit).to.be.a('string'));",
+                  "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "console.log('Build under test:', pm.response.json().commit);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Record the commit in every test run."
+          },
+          "response": []
+        }
+      ],
+      "description": "Is staging up, and which build is it running?"
+    },
+    {
+      "name": "02 Signed-out access",
+      "item": [
+        {
+          "name": "PP-04 PPA report signed out returns 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Tells the app to ask for sign-in', () => pm.expect(pm.response.json().sign_in).to.eql(true));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql('Sign in to share a PPA report.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_status\": \"serving\",\n  \"batch_year\": 2026,\n  \"batch\": \"A\",\n  \"stream\": \"1\",\n  \"state\": \"Lagos\",\n  \"organisation\": {\n    \"kind\": \"new\",\n    \"name\": \"QA Test School\",\n    \"town\": \"Ikeja\",\n    \"sector\": \"public-school\"\n  },\n  \"how_obtained\": \"posted\",\n  \"rejected_before\": false,\n  \"stipend_band\": \"none\",\n  \"accommodation\": \"none\",\n  \"days_per_week\": 5,\n  \"relevance\": 3,\n  \"learning\": 3,\n  \"recommend\": \"maybe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ppa/report",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ppa",
+                "report"
+              ]
+            },
+            "description": "A valid body without a session must be refused."
+          },
+          "response": []
+        },
+        {
+          "name": "AUTH-01 Profile update signed out is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please sign in again.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"section\": \"skills\",\n  \"skills\": [\"Testing\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile"
+              ]
+            },
+            "description": "No session: no profile change."
+          },
+          "response": []
+        }
+      ],
+      "description": "Runs FIRST, before anything can sign in, so the cookie jar holds no session."
+    },
+    {
+      "name": "03 Refused step 2 sessions",
+      "item": [
+        {
+          "name": "SU-10a Step 2 with no cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is 'no_session'\", () => pm.expect(pm.response.json().code).to.eql('no_session'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "No session and no cc_signup cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-10b Step 2 with a tampered cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is 'no_session'\", () => pm.expect(pm.response.json().code).to.eql('no_session'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "cc_signup=00000000-0000-0000-0000-000000000000.9999999999.forged"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "A made-up signed value must fail the HMAC check."
+          },
+          "response": []
+        }
+      ],
+      "description": "SU-10: step 2 must only accept a valid, unexpired cc_signup cookie (regression test for production defect PROD-01)."
+    },
+    {
+      "name": "04 Step 1",
+      "item": [
+        {
+          "name": "SU-01 Step 1 valid new graduate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is { ok: true }', () => pm.expect(pm.response.json()).to.eql({ ok: true }));",
+                  "// Read every Set-Cookie header (a response can set several; headers.get returns only one)",
+                  "const setCookies = pm.response.headers.all()",
+                  "  .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "  .map(h => h.value);",
+                  "const c = setCookies.find(v => v.startsWith('cc_signup='));",
+                  "pm.test('cc_signup cookie is set', () => pm.expect(c).to.exist);",
+                  "pm.test('cc_signup is HttpOnly (scripts in the page cannot read it)', () => pm.expect(c).to.match(/HttpOnly/i));",
+                  "pm.test('cc_signup is SameSite=Strict (not sent from other sites)', () => pm.expect(c).to.match(/SameSite=Strict/i));",
+                  "pm.test('cc_signup path is /api/get-started (only sent to that route)', () => pm.expect(c).to.include('Path=/api/get-started'));",
+                  "pm.test('cc_signup lasts 30 minutes', () => pm.expect(c).to.match(/Max-Age=1800/i));",
+                  "pm.test('cc_signup is Secure (staging runs a production build)', () => pm.expect(c).to.match(/Secure/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "All valid partitions."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-08a Name of 120 characters accepted",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('long_name', 'a'.repeat(120));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"fullName\": \"{{long_name}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "BVA: the largest valid name."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-08b Name of 121 characters refused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('long_name', 'a'.repeat(121));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "// Error body schema: always an 'error' string; 'field' names the input at fault",
+                  "pm.test('Error body matches schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['error', 'field'],",
+                  "  properties: { error: { type: 'string' }, field: { type: 'string' } }",
+                  "}));",
+                  "pm.test(\"Names the 'fullName' field\", () => pm.expect(pm.response.json().field).to.eql('fullName'));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Keep your name to 120 characters or fewer.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"fullName\": \"{{long_name}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "BVA: one over the limit (REV-03)."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-05a Email of 254 characters accepted",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 64-character local part (unique per run) + a 189-character domain = 254",
+                  "const local = 'a'.repeat(51) + Date.now();",
+                  "pm.variables.set('long_email', local + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(57) + '.com');",
+                  "console.log('Email length:', pm.variables.get('long_email').length);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Passes the email check (not a 400 on email)', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(pm.response.code === 400 && b.field === 'email').to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{long_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "BVA: the longest address the app's own check allows. If Supabase then refuses it, that is a finding."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-05b Email of 255 characters refused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const local = 'a'.repeat(51) + Date.now();",
+                  "pm.variables.set('long_email', local + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(58) + '.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "// Error body schema: always an 'error' string; 'field' names the input at fault",
+                  "pm.test('Error body matches schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['error', 'field'],",
+                  "  properties: { error: { type: 'string' }, field: { type: 'string' } }",
+                  "}));",
+                  "pm.test(\"Names the 'email' field\", () => pm.expect(pm.response.json().field).to.eql('email'));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please enter a valid email address.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{long_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "BVA: one over the limit."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-04 Email without @ refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "// Error body schema: always an 'error' string; 'field' names the input at fault",
+                  "pm.test('Error body matches schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['error', 'field'],",
+                  "  properties: { error: { type: 'string' }, field: { type: 'string' } }",
+                  "}));",
+                  "pm.test(\"Names the 'email' field\", () => pm.expect(pm.response.json().field).to.eql('email'));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please enter a valid email address.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa.example.com\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "EP: invalid format."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-06 New account on a disposable domain refused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('disp_email', 'x' + Date.now() + '@' + pm.environment.get('disposable_domain'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please use a personal email you check \\u2014 we'll send your sign-in code there.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{disp_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "EP: disposable domains are refused for new accounts."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-07a Existing account returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error is 'account_exists'\", () => pm.expect(pm.response.json().error).to.eql('account_exists'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{existing_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "EP: an existing account is sent to sign in."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-07b Existing account on a disposable domain returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error is 'account_exists', not the disposable message\", () => pm.expect(pm.response.json().error).to.eql('account_exists'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{existing_disposable_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "The account lookup runs before the disposable check (REV-06)."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-09 Stage 'graduated' refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "// Error body schema: always an 'error' string; 'field' names the input at fault",
+                  "pm.test('Error body matches schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['error', 'field'],",
+                  "  properties: { error: { type: 'string' }, field: { type: 'string' } }",
+                  "}));",
+                  "pm.test(\"Names the 'stage' field\", () => pm.expect(pm.response.json().field).to.eql('stage'));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please select your NYSC stage.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"graduated\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "EP: a stage value outside the six."
+          },
+          "response": []
+        }
+      ],
+      "description": "Signup step 1: partitions and boundaries (SU-01, SU-04 to SU-09). Each request uses a fresh address from the collection's Before request script."
+    },
+    {
+      "name": "05 Step 2",
+      "item": [
+        {
+          "name": "SU-01p Step 1 to get a fresh step 2 cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "Puts a valid cc_signup cookie in the jar for the next requests."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-13 Unknown interest refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "// Error body schema: always an 'error' string; 'field' names the input at fault",
+                  "pm.test('Error body matches schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object', required: ['error', 'field'],",
+                  "  properties: { error: { type: 'string' }, field: { type: 'string' } }",
+                  "}));",
+                  "pm.test(\"Names the 'interests' field\", () => pm.expect(pm.response.json().field).to.eql('interests'));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Choose from the options shown.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"networking\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "EP: only the five known interests (REV-04)."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-12 State 'Atlantis' refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Choose a state from the list.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Atlantis\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "EP: a state outside the 37. This error has no 'field' key."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-01b Step 2 valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "// Read every Set-Cookie header (a response can set several; headers.get returns only one)",
+                  "const setCookies = pm.response.headers.all()",
+                  "  .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "  .map(h => h.value);",
+                  "const c = setCookies.find(v => v.startsWith('cc_signup='));",
+                  "pm.test('cc_signup is cleared (Max-Age=0)', () => pm.expect(c).to.match(/Max-Age=0/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "Saves and clears the cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-10d Step 2 cookie reused after completion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is 'no_session'\", () => pm.expect(pm.response.json().code).to.eql('no_session'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "The cookie was cleared, so a second save must be refused."
+          },
+          "response": []
+        }
+      ],
+      "description": "Step 2 with a fresh cc_signup cookie: invalid values first, then the valid save, then reuse (SU-12, SU-13, SU-10d)."
+    },
+    {
+      "name": "06 Popup",
+      "item": [
+        {
+          "name": "PU-01 Popup new visitor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body says subscribed and signIn', () => pm.expect(pm.response.json()).to.eql({ subscribed: true, signIn: true }));",
+                  "// Read every Set-Cookie header (a response can set several; headers.get returns only one)",
+                  "const setCookies = pm.response.headers.all()",
+                  "  .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "  .map(h => h.value);",
+                  "const c = setCookies.find(v => v.startsWith('cc_popup='));",
+                  "pm.test('cc_popup cookie is set', () => pm.expect(c).to.exist);",
+                  "pm.test('cc_popup is HttpOnly (scripts in the page cannot read it)', () => pm.expect(c).to.match(/HttpOnly/i));",
+                  "pm.test('cc_popup is SameSite=Strict (not sent from other sites)', () => pm.expect(c).to.match(/SameSite=Strict/i));",
+                  "pm.test('cc_popup path is /api/auth/popup-session (only sent to that route)', () => pm.expect(c).to.include('Path=/api/auth/popup-session'));",
+                  "pm.test('cc_popup lasts 30 minutes', () => pm.expect(c).to.match(/Max-Age=1800/i));",
+                  "pm.test('cc_popup is Secure (staging runs a production build)', () => pm.expect(c).to.match(/Secure/i));",
+                  "// Keep the token for SU-10c (a popup token must not work as a signup token)",
+                  "if (c) pm.collectionVariables.set('popup_token', c.split(';')[0].split('=').slice(1).join('='));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "New account: 200 and the cc_popup cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "SU-10c Step 2 with the popup token refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error code is 'no_session'\", () => pm.expect(pm.response.json().code).to.eql('no_session'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "cc_signup={{popup_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"Kano\",\n  \"interests\": [\"finding_ppa\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step2"
+              ]
+            },
+            "description": "Each signed cookie is bound to its purpose, so a cc_popup value fails as cc_signup."
+          },
+          "response": []
+        },
+        {
+          "name": "PU-02 Popup existing account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('alreadySubscribed is true', () => pm.expect(pm.response.json().alreadySubscribed).to.eql(true));",
+                  "pm.test('signInEmail is a boolean', () => pm.expect(pm.response.json().signInEmail).to.be.a('boolean'));",
+                  "// Read every Set-Cookie header (a response can set several; headers.get returns only one)",
+                  "const setCookies = pm.response.headers.all()",
+                  "  .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "  .map(h => h.value);",
+                  "pm.test('No cc_popup cookie for an existing account', () => pm.expect(setCookies.some(v => v.startsWith('cc_popup='))).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{existing_email}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "Existing account: sign-in email, no app cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "PU-04a Popup existing account on a disposable domain",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('alreadySubscribed is true', () => pm.expect(pm.response.json().alreadySubscribed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{existing_disposable_email}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "Account lookup before the disposable check (REV-06)."
+          },
+          "response": []
+        },
+        {
+          "name": "PU-04b Popup new account on a disposable domain refused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('disp_email', 'x' + Date.now() + '@' + pm.environment.get('disposable_domain'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Shows the right message', () => pm.expect(pm.response.json().error).to.eql(\"Please use a personal email you check \\u2014 we'll send your sign-in code there.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{disp_email}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "EP: disposable refused for new accounts."
+          },
+          "response": []
+        },
+        {
+          "name": "PU-06 Popup course of 121 characters",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('long_course', 'c'.repeat(121));",
+                  "console.log('Check this address with SQL:', pm.collectionVariables.get('new_email'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Account created', () => pm.expect(pm.response.json().signIn).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"{{long_course}}\", \"listed\": false},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "BVA: the server cuts the course to 120 and still creates the account. Check the stored length with SQL."
+          },
+          "response": []
+        },
+        {
+          "name": "PU-07 Popup stage 'graduated' refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error code is 'stage_required'\", () => pm.expect(pm.response.json().code).to.eql('stage_required'));",
+                  "pm.test('subscribed is false', () => pm.expect(pm.response.json().subscribed).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"nyscStatus\": \"graduated\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/subscribe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "subscribe"
+              ]
+            },
+            "description": "EP: a stage value outside the six."
+          },
+          "response": []
+        }
+      ],
+      "description": "Listing popup signup (PU-01 to PU-07) and the wrong-purpose cookie test (SU-10c)."
+    },
+    {
+      "name": "07 Login same answer",
+      "item": [
+        {
+          "name": "REV16-a Login answer for an existing email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('answer_existing', pm.response.text());",
+                  "pm.test('Waits at least 900 ms (same timing either way)', () => pm.expect(pm.response.responseTime).to.be.at.least(900));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{existing_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/check-and-signin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "check-and-signin"
+              ]
+            },
+            "description": "Store the answer to compare with the next request."
+          },
+          "response": []
+        },
+        {
+          "name": "REV16-b Login answer for an unknown email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same body as for an existing account', () => pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get('answer_existing')));",
+                  "pm.test('Same message', () => pm.expect(pm.response.json().message).to.eql(\"If that email has an account, we've sent it a sign-in link and a 6-digit code.\"));",
+                  "pm.test('Waits at least 900 ms (same timing either way)', () => pm.expect(pm.response.responseTime).to.be.at.least(900));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/check-and-signin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "check-and-signin"
+              ]
+            },
+            "description": "Must match REV16-a exactly."
+          },
+          "response": []
+        }
+      ],
+      "description": "REV-16: /login must not reveal whether an address has an account."
+    },
+    {
+      "name": "08 Webhook signature",
+      "item": [
+        {
+          "name": "CP-03a Webhook with no signature rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Body is 'Invalid signature'\", () => pm.expect(pm.response.text()).to.eql('Invalid signature'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": { \"reference\": \"qa_not_real_{{$timestamp}}\", \"status\": \"success\", \"amount\": 50000, \"domain\": \"test\" }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/payments/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "webhook"
+              ]
+            },
+            "description": "No x-paystack-signature header."
+          },
+          "response": []
+        },
+        {
+          "name": "CP-03b Webhook with a malformed signature rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Body is 'Invalid signature'\", () => pm.expect(pm.response.text()).to.eql('Invalid signature'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-paystack-signature",
+                "value": "0000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": { \"reference\": \"qa_not_real_{{$timestamp}}\", \"status\": \"success\", \"amount\": 50000, \"domain\": \"test\" }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/payments/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "webhook"
+              ]
+            },
+            "description": "Signature of the wrong length."
+          },
+          "response": []
+        },
+        {
+          "name": "CP-03c Webhook with a wrong signature rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expected status from docs/qa/api-contract.md",
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test(\"Body is 'Invalid signature'\", () => pm.expect(pm.response.text()).to.eql('Invalid signature'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-paystack-signature",
+                "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": { \"reference\": \"qa_not_real_{{$timestamp}}\", \"status\": \"success\", \"amount\": 50000, \"domain\": \"test\" }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/payments/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "webhook"
+              ]
+            },
+            "description": "Right length (128 hex characters for SHA-512), wrong value."
+          },
+          "response": []
+        }
+      ],
+      "description": "CP-03: only events signed with Paystack's secret are accepted. Each refusal is also reported to staging Sentry."
+    },
+    {
+      "name": "09 Rate limit",
+      "item": [
+        {
+          "name": "SU-14 Seven attempts on one email",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// First attempt: pick one address for all 7 attempts",
+                  "if (!pm.collectionVariables.get('rl_count')) {",
+                  "  pm.collectionVariables.set('rl_count', 0);",
+                  "  pm.collectionVariables.set('rl_email', `qa+rl-${Date.now()}@${pm.environment.get('test_domain')}`);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Number(pm.collectionVariables.get('rl_count')) + 1;",
+                  "pm.collectionVariables.set('rl_count', n);",
+                  "const again = (name) => (pm.execution && pm.execution.setNextRequest) ? pm.execution.setNextRequest(name) : postman.setNextRequest(name);",
+                  "if (n <= 6) {",
+                  "  // Attempt 1 creates the account; 2-6 get 409 account_exists. None may be rate-limited.",
+                  "  pm.test(`Attempt ${n}: not rate-limited`, () => pm.expect(pm.response.code).to.not.eql(429));",
+                  "  again(pm.info.requestName);",
+                  "} else {",
+                  "  pm.test('Attempt 7: 429', () => pm.response.to.have.status(429));",
+                  "  pm.test(\"Code is 'rate_limited'\", () => pm.expect(pm.response.json().code).to.eql('rate_limited'));",
+                  "  pm.test('Has a Retry-After header', () => pm.response.to.have.header('Retry-After'));",
+                  "  pm.collectionVariables.unset('rl_count');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rl_email}}\",\n  \"fullName\": \"Amina Bello\",\n  \"nyscStatus\": \"serving\",\n  \"course\": {\"course\": \"Computer Science\", \"listed\": true},\n  \"acceptTerms\": true,\n  \"marketing\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/get-started/step1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "get-started",
+                "step1"
+              ]
+            },
+            "description": "Runs itself 7 times with one address."
+          },
+          "response": []
+        }
+      ],
+      "description": "SU-14: the 7th attempt on one email within an hour gets 429. Works in the Collection Runner and Newman, not with the Send button."
+    }
+  ],
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{basic_user}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{basic_pass}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Stop with a clear message if the environment isn't filled in or selected",
+          "const required = ['base_url', 'basic_user', 'basic_pass', 'test_domain', 'disposable_domain', 'existing_email', 'existing_disposable_email'];",
+          "const missing = required.filter(k => !pm.environment.get(k));",
+          "if (missing.length) throw new Error('Environment not set: ' + missing.join(', ') + '. Select CorperCareer staging and fill Current value.');",
+          "const domain = pm.environment.get('test_domain');",
+          "if (domain.includes('@') || !domain.includes('.') || /\\s|\\//.test(domain)) throw new Error('test_domain must be a bare domain like example.com, without @, spaces or http://. Got: ' + domain);",
+          "// A fresh test address for every request that needs a new account",
+          "pm.collectionVariables.set('new_email', `qa+api-${Date.now()}-${Math.floor(Math.random() * 1000)}@${pm.environment.get('test_domain')}`);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request",
+          "pm.test('No server error (5xx)', () => pm.expect(pm.response.code).to.be.below(500));",
+          "pm.test('Responds within 3 s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "new_email",
+      "value": ""
+    },
+    {
+      "key": "popup_token",
+      "value": ""
+    },
+    {
+      "key": "answer_existing",
+      "value": ""
+    },
+    {
+      "key": "rl_email",
+      "value": ""
+    }
+  ]
+}
